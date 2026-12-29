@@ -24,6 +24,8 @@ export interface AdminProfile {
 
 export interface GoldPriceRecord {
   id: string;
+  uzb_buy_585: number;
+  turk_buy_585: number;
   uzb_price_585: number;
   turk_price_585: number;
   prev_uzb_price_585: number | null;

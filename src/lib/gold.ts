@@ -63,6 +63,8 @@ export function parseGoldPriceNote(rawNote: string | null, fallbackPrice: number
   if (!rawNote) {
     return {
       turkPrice: fallbackPrice,
+      uzbBuyPrice: fallbackPrice,
+      turkBuyPrice: fallbackPrice,
       prevTurkPrice: null as number | null,
       text: null as string | null,
     };
@@ -71,11 +73,16 @@ export function parseGoldPriceNote(rawNote: string | null, fallbackPrice: number
     if (rawNote.startsWith("{")) {
       const parsed = JSON.parse(rawNote) as {
         turk?: number;
+        uzbBuy?: number;
+        turkBuy?: number;
         prevTurk?: number | null;
         text?: string | null;
       };
+      const turkSell = Number(parsed.turk ?? fallbackPrice);
       return {
-        turkPrice: Number(parsed.turk ?? fallbackPrice),
+        turkPrice: turkSell,
+        uzbBuyPrice: Number(parsed.uzbBuy ?? fallbackPrice),
+        turkBuyPrice: Number(parsed.turkBuy ?? turkSell),
         prevTurkPrice:
           parsed.prevTurk !== undefined && parsed.prevTurk !== null
             ? Number(parsed.prevTurk)
@@ -88,6 +95,8 @@ export function parseGoldPriceNote(rawNote: string | null, fallbackPrice: number
   }
   return {
     turkPrice: fallbackPrice,
+    uzbBuyPrice: fallbackPrice,
+    turkBuyPrice: fallbackPrice,
     prevTurkPrice: null as number | null,
     text: rawNote,
   };

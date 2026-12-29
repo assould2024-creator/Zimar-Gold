@@ -26,8 +26,11 @@ interface AppContextValue {
   toggleTheme: () => void;
   profile: AdminProfile | null;
   settings: AppSettings;
+  currentUzbBuyPrice: number;
+  currentTurkBuyPrice: number;
   currentUzbPrice: number;
   currentTurkPrice: number;
+  getBuyPriceByType: (goldType: GoldType) => number;
   getGoldPriceByType: (goldType: GoldType) => number;
   goldPrices: GoldPriceRecord[];
   products: Product[];
@@ -151,6 +154,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const parsed = parseGoldPriceNote(row.note, uzb);
             return {
               id: row.id,
+              uzb_buy_585: parsed.uzbBuyPrice,
+              turk_buy_585: parsed.turkBuyPrice,
               uzb_price_585: uzb,
               turk_price_585: parsed.turkPrice,
               prev_uzb_price_585:
@@ -241,8 +246,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshAll, supabase]);
 
-  const currentUzbPrice = goldPrices[0]?.uzb_price_585 ?? 70;
-  const currentTurkPrice = goldPrices[0]?.turk_price_585 ?? 75;
+  const currentUzbBuyPrice = goldPrices[0]?.uzb_buy_585 ?? 85;
+  const currentTurkBuyPrice = goldPrices[0]?.turk_buy_585 ?? 95;
+  const currentUzbPrice = goldPrices[0]?.uzb_price_585 ?? 85;
+  const currentTurkPrice = goldPrices[0]?.turk_price_585 ?? 95;
+
+  const getBuyPriceByType = useCallback(
+    (goldType: GoldType) =>
+      goldType === "turk" ? currentTurkBuyPrice : currentUzbBuyPrice,
+    [currentTurkBuyPrice, currentUzbBuyPrice]
+  );
 
   const getGoldPriceByType = useCallback(
     (goldType: GoldType) =>
@@ -279,8 +292,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toggleTheme,
     profile,
     settings,
+    currentUzbBuyPrice,
+    currentTurkBuyPrice,
     currentUzbPrice,
     currentTurkPrice,
+    getBuyPriceByType,
     getGoldPriceByType,
     goldPrices,
     products,

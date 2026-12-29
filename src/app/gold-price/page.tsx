@@ -13,13 +13,14 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/context/AppContext";
-import { createClient } from "@/lib/supabase/client";
-import { GOLD_TYPES, goldTypeFromDbKarat } from "@/lib/gold";
+import { GOLD_TYPES } from "@/lib/gold";
 
 export default function GoldPricePage() {
   const {
     t,
     language,
+    currentUzbBuyPrice,
+    currentTurkBuyPrice,
     currentUzbPrice,
     currentTurkPrice,
     goldPrices,
@@ -27,77 +28,72 @@ export default function GoldPricePage() {
     formatPrice,
     refreshAll,
   } = useApp();
-  const supabase = useMemo(() => createClient(), []);
 
-  const [uzbPrice, setUzbPrice] = useState(String(currentUzbPrice));
-  const [turkPrice, setTurkPrice] = useState(String(currentTurkPrice));
+  const [uzbBuy, setUzbBuy] = useState(String(currentUzbBuyPrice));
+  const [turkBuy, setTurkBuy] = useState(String(currentTurkBuyPrice));
+  const [uzbSell, setUzbSell] = useState(String(currentUzbPrice));
+  const [turkSell, setTurkSell] = useState(String(currentTurkPrice));
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setUzbPrice(String(currentUzbPrice));
-    setTurkPrice(String(currentTurkPrice));
-  }, [currentUzbPrice, currentTurkPrice]);
+    setUzbBuy(String(currentUzbBuyPrice));
+    setTurkBuy(String(currentTurkBuyPrice));
+    setUzbSell(String(currentUzbPrice));
+    setTurkSell(String(currentTurkPrice));
+  }, [
+    currentUzbBuyPrice,
+    currentTurkBuyPrice,
+    currentUzbPrice,
+    currentTurkPrice,
+  ]);
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
     setError("");
 
-    const numUzb = Number(uzbPrice);
-    const numTurk = Number(turkPrice);
-    if (!numUzb || numUzb <= 0 || !numTurk || numTurk <= 0) {
+    const numUzbBuy = Number(uzbBuy);
+    const numTurkBuy = Number(turkBuy);
+    const numUzbSell = Number(uzbSell);
+    const numTurkSell = Number(turkSell);
+
+    if (
+      !numUzbBuy ||
+      numUzbBuy <= 0 ||
+      !numTurkBuy ||
+      numTurkBuy <= 0 ||
+      !numUzbSell ||
+      numUzbSell <= 0 ||
+      !numTurkSell ||
+      numTurkSell <= 0
+    ) {
       setError("Invalid price");
       return;
     }
 
     setSaving(true);
     try {
-      const encodedNote = JSON.stringify({
-        turk: numTurk,
-        prevTurk: currentTurkPrice,
-        text: note.trim() || null,
+      const res = await fetch("/api/gold-price", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uzbBuy: numUzbBuy,
+          turkBuy: numTurkBuy,
+          uzbSell: numUzbSell,
+          turkSell: numTurkSell,
+          changedBy: profile?.nickname ?? "Ngold",
+          note: note.trim() || null,
+        }),
       });
 
-      const { error: insertError } = await supabase.from("gold_prices").insert({
-        price_per_gram_24k: numUzb,
-        previous_price: currentUzbPrice,
-        changed_by: profile?.nickname ?? "Ngold",
-        note: encodedNote,
-      });
-
-      if (insertError) {
-        setError(insertError.message);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Update failed");
         setSaving(false);
         return;
-      }
-
-      // Recalculate all auto_price products
-      const { data: autoProducts } = await supabase
-        .from("products")
-        .select("id, weight_grams, karat, making_fee")
-        .eq("auto_price", true);
-
-      if (autoProducts && autoProducts.length > 0) {
-        await Promise.all(
-          autoProducts.map((p) => {
-            const gType = goldTypeFromDbKarat(Number(p.karat));
-            const rate = gType === "turk" ? numTurk : numUzb;
-            const nextSale = Number(
-              (Number(p.weight_grams) * rate + Number(p.making_fee)).toFixed(2)
-            );
-            return supabase
-              .from("products")
-              .update({
-                purity: 585,
-                sale_price: nextSale,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", p.id);
-          })
-        );
       }
 
       setNote("");
@@ -132,33 +128,49 @@ export default function GoldPricePage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Input form */}
+          {/* 4-row Input form */}
           <div className="rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-white to-[#FAF6EB] dark:from-[#141418] dark:to-[#1B1810] p-6">
-            <div className="flex items-start justify-between mb-6 gap-3">
-              <div className="space-y-2">
+            <div className="flex items-start justify-between mb-5 gap-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 flex-1">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    {t.goldPrice.currentUzbBuyPrice}
+                  </p>
+                  <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                    {formatPrice(currentUzbBuyPrice)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    {t.goldPrice.currentTurkBuyPrice}
+                  </p>
+                  <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                    {formatPrice(currentTurkBuyPrice)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     {t.goldPrice.currentUzbPrice}
                   </p>
-                  <p className="text-xl font-bold text-[#B59024] dark:text-[#D4AF37]">
+                  <p className="text-base font-bold text-[#B59024] dark:text-[#D4AF37]">
                     {formatPrice(currentUzbPrice)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     {t.goldPrice.currentTurkPrice}
                   </p>
-                  <p className="text-xl font-bold text-[#B59024] dark:text-[#D4AF37]">
+                  <p className="text-base font-bold text-[#B59024] dark:text-[#D4AF37]">
                     {formatPrice(currentTurkPrice)}
                   </p>
                 </div>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/15 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-6 h-6 text-[#D4AF37]" />
+              <div className="w-11 h-11 rounded-2xl bg-[#D4AF37]/15 flex items-center justify-center shrink-0">
+                <TrendingUp className="w-5 h-5 text-[#D4AF37]" />
               </div>
             </div>
 
-            <form onSubmit={handleUpdate} className="space-y-4">
+            <form onSubmit={handleUpdate} className="space-y-3.5">
               {message && (
                 <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -172,35 +184,63 @@ export default function GoldPricePage() {
               )}
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1">
+                  {t.goldPrice.uzbBuyLabel}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={uzbBuy}
+                  onChange={(e) => setUzbBuy(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1">
+                  {t.goldPrice.turkBuyLabel}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={turkBuy}
+                  onChange={(e) => setTurkBuy(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#B59024] dark:text-[#D4AF37] mb-1">
                   {t.goldPrice.uzbPriceLabel}
                 </label>
                 <input
                   type="number"
                   min={0}
                   step="any"
-                  value={uzbPrice}
-                  onChange={(e) => setUzbPrice(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
+                  value={uzbSell}
+                  onChange={(e) => setUzbSell(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111115] border border-[#D4AF37]/40 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#B59024] dark:text-[#D4AF37] mb-1">
                   {t.goldPrice.turkPriceLabel}
                 </label>
                 <input
                   type="number"
                   min={0}
                   step="any"
-                  value={turkPrice}
-                  onChange={(e) => setTurkPrice(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
+                  value={turkSell}
+                  onChange={(e) => setTurkSell(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111115] border border-[#D4AF37]/40 text-sm font-semibold focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1">
                   {t.goldPrice.noteLabel}
                 </label>
                 <input
@@ -208,7 +248,7 @@ export default function GoldPricePage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t.goldPrice.notePlaceholder}
-                  className="w-full px-4 py-3 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm focus:outline-none focus:border-[#D4AF37]"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#111115] border border-[#E5DFD2] dark:border-zinc-800 text-sm focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
@@ -222,7 +262,7 @@ export default function GoldPricePage() {
             </form>
           </div>
 
-          {/* 585 Proba Table (Only Uzb & Turk) */}
+          {/* 585 Proba Table (Buy & Sell for Uzb & Turk) */}
           <div className="lg:col-span-2 rounded-2xl border border-[#E5DFD2] dark:border-zinc-800/80 bg-white dark:bg-[#111115] p-6">
             <h2 className="text-base font-semibold text-zinc-900 dark:text-white mb-4">
               {t.goldPrice.goldTableTitle}
@@ -233,12 +273,17 @@ export default function GoldPricePage() {
                   <tr className="border-b border-[#E5DFD2] dark:border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
                     <th className="py-3 pr-4">{t.goldPrice.goldType}</th>
                     <th className="py-3 pr-4">{t.goldPrice.purity}</th>
-                    <th className="py-3 text-right">{t.goldPrice.pricePerGram}</th>
+                    <th className="py-3 pr-4 text-right">{t.goldPrice.buyPerGram}</th>
+                    <th className="py-3 text-right">{t.goldPrice.sellPerGram}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5DFD2] dark:divide-zinc-800/70">
                   {GOLD_TYPES.map((spec) => {
-                    const price =
+                    const buyPrice =
+                      spec.type === "turk"
+                        ? currentTurkBuyPrice
+                        : currentUzbBuyPrice;
+                    const sellPrice =
                       spec.type === "turk" ? currentTurkPrice : currentUzbPrice;
                     return (
                       <tr
@@ -249,8 +294,11 @@ export default function GoldPricePage() {
                           {spec.shortLabel[language]}
                         </td>
                         <td className="py-4 pr-4 font-medium">{spec.purity}</td>
-                        <td className="py-4 text-right font-bold text-base">
-                          {formatPrice(price)}
+                        <td className="py-4 pr-4 text-right font-semibold">
+                          {formatPrice(buyPrice)}
+                        </td>
+                        <td className="py-4 text-right font-bold text-base text-[#B59024] dark:text-[#D4AF37]">
+                          {formatPrice(sellPrice)}
                         </td>
                       </tr>
                     );
@@ -311,6 +359,8 @@ export default function GoldPricePage() {
               <thead>
                 <tr className="border-b border-[#E5DFD2] dark:border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
                   <th className="py-3 pr-4">{t.goldPrice.date}</th>
+                  <th className="py-3 pr-4">{t.goldPrice.currentUzbBuyPrice}</th>
+                  <th className="py-3 pr-4">{t.goldPrice.currentTurkBuyPrice}</th>
                   <th className="py-3 pr-4">{t.goldPrice.uzbPriceCol}</th>
                   <th className="py-3 pr-4">{t.goldPrice.turkPriceCol}</th>
                   <th className="py-3 pr-4">{t.goldPrice.changedBy}</th>
@@ -325,6 +375,12 @@ export default function GoldPricePage() {
                   >
                     <td className="py-3.5 pr-4 whitespace-nowrap text-zinc-500">
                       {new Date(row.created_at).toLocaleString()}
+                    </td>
+                    <td className="py-3.5 pr-4 font-medium">
+                      {formatPrice(row.uzb_buy_585)}
+                    </td>
+                    <td className="py-3.5 pr-4 font-medium">
+                      {formatPrice(row.turk_buy_585)}
                     </td>
                     <td className="py-3.5 pr-4 font-semibold text-[#B59024] dark:text-[#D4AF37]">
                       {formatPrice(row.uzb_price_585)}

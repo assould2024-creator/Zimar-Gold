@@ -36,6 +36,7 @@ export default function ProductsPage() {
     language,
     products,
     profile,
+    getBuyPriceByType,
     getGoldPriceByType,
     formatPrice,
     refreshAll,
@@ -130,8 +131,8 @@ export default function ProductsPage() {
     setCategory(saved.category ?? "uzuklar");
     setWeightGrams(saved.weightGrams ?? "3.5");
     setGoldType(nextGoldType);
-    setPurchasePerGram(saved.purchasePerGram ?? "65");
-    setSalePerGram(saved.salePerGram ?? String(getGoldPriceByType(nextGoldType)));
+    setPurchasePerGram(String(getBuyPriceByType(nextGoldType)));
+    setSalePerGram(String(getGoldPriceByType(nextGoldType)));
     setAutoPrice(saved.autoPrice ?? true);
     setDescription("");
     setModalOpen(true);
@@ -572,6 +573,7 @@ export default function ProductsPage() {
                       const nextType = e.target.value as GoldType;
                       setGoldType(nextType);
                       if (autoPrice) {
+                        setPurchasePerGram(String(getBuyPriceByType(nextType)));
                         setSalePerGram(String(getGoldPriceByType(nextType)));
                       }
                     }}
